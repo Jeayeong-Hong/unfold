@@ -1,6 +1,6 @@
 # unfold
 
-개발 과정에서 배운 내용과 경험을 기록하기 위한 개인 기술 블로그입니다. 현재는 기능보다 오래 유지할 수 있는 작고 명확한 개발 기반을 만드는 데 집중합니다.
+개발, 위스키, 여행을 기록하는 개인 저널입니다. [프로덕션](https://unfold-jet-two.vercel.app)
 
 ## 기술 스택
 
@@ -10,7 +10,8 @@
 - Tailwind CSS 4
 - Biome
 - React Compiler
-- MDX (도입 예정)
+- MDX
+- Three.js
 
 ## 시작하기
 
@@ -50,6 +51,8 @@ src/
   config/            # 사이트 전역 설정
   domains/
     post/            # 게시글 모델, 조회, 변환, 게시글 UI
+    journal/         # 카테고리 화면과 테이스팅 데이터
+    motion/          # 타임라인, GPU 파티클, 책과 항공기
   lib/                # 도메인에 종속되지 않는 유틸리티
 ```
 
@@ -63,9 +66,16 @@ src/
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | metadata, canonical URL, sitemap, RSS의 기준 URL |
 
-## 콘텐츠 확장 방향
+## 콘텐츠와 전환
 
-MDX 게시글 도입 시 `content/posts`를 원본 저장소로 사용합니다. 검색, 태그, RSS, sitemap은 실제 요구가 생길 때 `post` 도메인의 정규화된 게시글 데이터 위에 추가합니다. 초기 환경에서는 사용하지 않는 MDX 패키지나 콘텐츠 프레임워크를 미리 설치하지 않습니다.
+원문은 `content/posts`의 MDX 파일, 목록과 주소는 `src/domains/post/posts.ts`에서 관리합니다. 테이스팅 노트는 `src/domains/journal/whisky-data.ts`에서 관리합니다. 개발과 여행 게시글은 프로토타입의 샘플을 옮겼고, 위스키 사진은 세 노트에서 공유합니다.
+
+Home, Development, Whisky, Travel, Archive와 글 상세는 각각 독립적인 Next.js 경로입니다. 공통 레이아웃의 전환 관리자가 모션과 URL 변경을 연결합니다. Development에는 GPU 포인트 셰이더와 입자 위치에 따른 마스크를 사용합니다. Whisky는 하드커버, 제본, 종이 스택과 휘어지는 종이를 렌더링합니다. Travel은 GLB 기체의 실제 가림 영역을 샘플링합니다. 모바일 Whisky, WebGL 미지원, 모션 감소 환경에서는 HTML 본문과 기본 탐색을 제공합니다.
+
+## 디자인 및 에셋
+
+- [ChatGPT Sites 프로토타입](https://jaeyeong-interactive-journal.x-gnoey.chatgpt.site)의 다섯 화면을 Playwright로 확인했습니다. 사진 아틀라스 `assets/editorial.webp`를 위스키, 교토, 항공기 창밖 사진으로 분리하고 WebP로 재인코딩했습니다.
+- `public/models/b737.glb`는 [amvlab의 로고 없는 B737 모델](https://github.com/amvlab/aircraft-models/blob/91d835e8e851b2317fe79af291c9fed6153fd525/models/B737_nologo.glb)입니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)에 따라 사용하며 GLB 파일은 복사 후 이름만 변경했습니다.
 
 ## 코드 품질과 CI
 

@@ -1,10 +1,9 @@
+import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
-  turbopack: {
-    root: process.cwd(),
-  },
+  turbopack: { root: process.cwd() },
 };
 
-export default nextConfig;
+export default createMDX()(nextConfig);
