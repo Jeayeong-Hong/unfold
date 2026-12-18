@@ -70,7 +70,7 @@ src/
 
 원문은 `content/posts`의 MDX 파일, 목록과 주소는 `src/domains/post/posts.ts`에서 관리합니다. 테이스팅 노트는 `src/domains/journal/whisky-data.ts`에서 관리합니다. 개발과 여행 게시글은 프로토타입의 샘플을 옮겼고, 위스키 사진은 세 노트에서 공유합니다.
 
-Home, Development, Whisky, Travel, Archive와 글 상세는 각각 독립적인 Next.js 경로입니다. 공통 레이아웃의 전환 관리자가 모션과 URL 변경을 연결합니다. Development에는 GPU 포인트 셰이더와 입자 위치에 따른 마스크를 사용합니다. Whisky는 하드커버, 제본, 종이 스택과 휘어지는 종이를 렌더링합니다. Travel은 GLB 기체의 실제 가림 영역을 샘플링합니다. 모바일 Whisky, WebGL 미지원, 모션 감소 환경에서는 HTML 본문과 기본 탐색을 제공합니다.
+Home, Development, Whisky, Travel, Archive와 글 상세는 각각 독립적인 Next.js 경로입니다. 공통 레이아웃의 전환 관리자가 모션과 URL 변경을 연결합니다. Development에는 GPU 포인트 셰이더와 입자 위치에 따른 마스크를 사용합니다. Whisky는 하드커버, 제본, 종이 스택과 휘어지는 종이를 렌더링합니다. Travel은 3D 날개와 레이 마칭으로 렌더링한 구름을 합성합니다. 화면이 구름으로 완전히 가려지면 경로를 바꾸고, 대표 이미지가 준비되면 구름 사이로 본문을 드러냅니다. 모바일에서는 구름 해상도와 샘플 수를 줄입니다. 모바일 Whisky, WebGL 미지원, 모션 감소 환경에서는 HTML 본문과 기본 탐색을 제공합니다.
 
 
 ## 코드 품질과 CI

@@ -1,6 +1,6 @@
 export const motion = {
   rain: { duration: 1550, columns: 47, mobileColumns: 23, glyphsPerColumn: 19 },
-  aircraft: { duration: 1650, fieldOfView: 43, coverFrom: 0.42, coverTo: 0.65 },
+  aircraft: { duration: 2380, fieldOfView: 40, coverFrom: 0.48, coverTo: 0.58 },
   book: {
     arrive: 540,
     open: 820,
