@@ -43,34 +43,45 @@ const paperEdges = () => {
   return new CanvasTexture(canvas);
 };
 
+// The two falloffs model the contact edge and the softer shadow cast by the
+// raised board. Both reach zero before the edge of the mesh.
 const makeShadow = () => {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Contact shadow unavailable");
-  const gradient = context.createRadialGradient(128, 123, 21, 128, 123, 118);
-  gradient.addColorStop(0, "#000d");
-  gradient.addColorStop(0.65, "#0008");
-  gradient.addColorStop(1, "#0000");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 256, 256);
-  const shadow = new Mesh(
-    new PlaneGeometry(5.9, 3.95),
-    new MeshBasicMaterial({
-      map: new CanvasTexture(canvas),
-      transparent: true,
-      depthWrite: false,
-    }),
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { halfWidth: { value: pageWidth }, lift: { value: 0 } },
+    vertexShader: `
+      varying vec2 offset;
+      void main() {
+        offset = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 offset;
+      uniform float halfWidth;
+      uniform float lift;
+      void main() {
+        vec2 edge = abs(offset) - vec2(halfWidth, ${(pageHeight / 2).toFixed(3)});
+        float distanceToBook = length(max(edge, 0.0));
+        float contact = 1.0 - smoothstep(0.0, .075, distanceToBook);
+        float diffuse = 1.0 - smoothstep(0.0, .23 + lift * .11, distanceToBook);
+        float alpha = (.29 * contact + .32 * diffuse * diffuse) * (1.0 - .5 * lift);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, alpha);
+      }
+    `,
+  });
+  return new Mesh(
+    new PlaneGeometry(2 * pageWidth + 1, pageHeight + 1),
+    material,
   );
-  shadow.position.set(0, -0.14, -0.115);
-  return shadow;
 };
 
 export type Book = Awaited<ReturnType<typeof createBook>>;
 
 export const createBook = async (
   canvas: HTMLCanvasElement,
+  stage: HTMLElement,
   signal: AbortSignal,
 ) => {
   const photo = await preloadBook();
@@ -162,10 +173,9 @@ export const createBook = async (
     map: textures.right[0],
     side: FrontSide,
   });
-  const back = new MeshStandardMaterial({
+  const back = new MeshBasicMaterial({
     map: textures.left[1],
     side: BackSide,
-    roughness: 0.95,
   });
   const leaf = new Group();
   const frontSurface = new Mesh(geometry, front);
@@ -191,30 +201,33 @@ export const createBook = async (
   root.add(movingShadow, leaf);
 
   let index = 0;
-  let lastWidth = 0;
-  let lastHeight = 0;
   let disposed = false;
+  let travel = 0;
+  let offscreen = 0;
   const render = () => {
     if (disposed) return;
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    if (!w || !h) return;
-    if (lastWidth !== w || lastHeight !== h) {
-      lastWidth = w;
-      lastHeight = h;
-      const aspect = w / h;
-      const visibleHeight = Math.max(2.53, 4.51 / aspect);
-      camera.left = (-visibleHeight * aspect) / 2;
-      camera.right = -camera.left;
-      camera.top = visibleHeight / 2;
-      camera.bottom = -camera.top;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-    }
     renderer.render(scene, camera);
   };
-  const resize = new ResizeObserver(render);
-  resize.observe(canvas);
+
+  // The canvas spans the whole scene. Only the resting book is fitted to
+  // the reading area, leaving room for the tilted cover and its shadow.
+  const fit = () => {
+    const viewport = canvas.getBoundingClientRect();
+    const area = stage.getBoundingClientRect();
+    if (!area.width || !area.height || disposed) return;
+    const scale = Math.min(area.width / 4.51, area.height / 2.6);
+    const center = area.top - viewport.top + area.height / 2;
+    camera.left = -viewport.width / (2 * scale);
+    camera.right = -camera.left;
+    camera.top = center / scale;
+    camera.bottom = (center - viewport.height) / scale;
+    camera.updateProjectionMatrix();
+    renderer.setSize(viewport.width, viewport.height, false);
+    offscreen = camera.right + pageWidth / 2 + 0.6;
+    if (travel) root.position.x = travel * offscreen - pageWidth / 2;
+    render();
+  };
+  const resize = new ResizeObserver(fit);
 
   const setCover = (opened: number) => {
     const bend = Math.sin(opened * Math.PI);
@@ -223,10 +236,31 @@ export const createBook = async (
     cover.position.z = paperTop + 0.063 - opened * 0.149 + bend * 0.035;
     root.rotation.x = -0.12 * (1 - opened);
     root.position.x = (-pageWidth / 2) * (1 - opened);
-    shadow.scale.x = 0.59 + opened * 0.41;
+    const left = Math.min(0, pageWidth * Math.cos(cover.rotation.y));
+    shadow.position.set((pageWidth + left) / 2 - 0.014, -0.038, -0.115);
+    shadow.material.uniforms.halfWidth.value = (pageWidth - left) / 2 + 0.035;
+    shadow.material.uniforms.lift.value = bend * 0.25;
   };
 
+  const positionClosed = (offset: number) => {
+    setCover(0);
+    travel = offset;
+    root.position.x += offset * offscreen;
+    root.position.y = Math.abs(offset) * 0.045;
+    root.rotation.z = -0.045 * Math.abs(offset);
+    shadow.material.uniforms.lift.value = Math.abs(offset);
+  };
+
+  // Keep the first resize and the first paint on the same closed pose.
+  root.visible = false;
+  fit();
+  positionClosed(-1);
+  root.visible = true;
+  resize.observe(canvas);
+  resize.observe(stage);
+
   const show = (page: number) => {
+    travel = 0;
     index = page;
     pageLeft.material.map = textures.left[page];
     pageRight.material.map = textures.right[page];
@@ -238,15 +272,21 @@ export const createBook = async (
     render();
   };
 
-  const drag = (target: number, progress: number, corner = 0.24) => {
+  const drag = (target: number, progress: number, corner = 0.6) => {
     if (target < 0 || target >= whiskies.length || target === index) return;
     const next = target > index;
     const t = clamp(progress);
+    // The stationary pages may change only while a visible sheet covers
+    // them. Pointer capture and cancelled drags both produce zero progress.
+    if (t <= 0.001) {
+      show(index);
+      return;
+    }
     front.map = next ? textures.right[index] : textures.right[target];
     back.map = next ? textures.left[target] : textures.left[index];
     pageLeft.material.map = textures.left[next ? index : target];
     pageRight.material.map = textures.right[next ? target : index];
-    leaf.visible = t > 0.001;
+    leaf.visible = true;
     const position = geometry.attributes.position;
     const curl = Math.sin(Math.PI * t) * 0.81;
     const cast = Math.cos(Math.PI * (next ? t : 1 - t));
@@ -257,7 +297,7 @@ export const createBook = async (
     for (let i = 0; i < position.count; i += 1) {
       const u = (original.getX(i) + pageWidth / 2) / pageWidth;
       const y = original.getY(i);
-      const bend = curl * (0.72 + (corner * -y) / pageHeight);
+      const bend = (next ? 1 : -1) * curl * (0.72 + (corner * -y) / pageHeight);
       const angle = -Math.PI * (next ? t : 1 - t);
       // Integrate a curved centreline instead of rotating a planar card.
       const sweep = angle + bend * u;
@@ -295,7 +335,8 @@ export const createBook = async (
           const settled = ease(p);
           drag(
             target,
-            finish ? from + (1.001 - from) * settled : from * (1 - settled),
+            finish ? from + (1 - from) * settled : from * (1 - settled),
+            from ? 0.6 - 0.36 * settled : 0.24,
           );
         },
         abort,
@@ -303,14 +344,10 @@ export const createBook = async (
       show(finish ? target : index);
     },
     enter: async (abort: AbortSignal) => {
-      setCover(0);
       await animate(
         motion.book.arrive,
         (p) => {
-          setCover(0);
-          root.position.x -= (1 - ease(p)) * 5.6;
-          root.position.y = (1 - p) * 0.72;
-          root.rotation.z = -0.12 * (1 - p);
+          positionClosed(ease(p) - 1);
           render();
         },
         abort,
@@ -325,9 +362,8 @@ export const createBook = async (
       );
       show(index);
     },
-    exit: async (abort: AbortSignal) => {
-      leaf.visible = false;
-      movingShadow.visible = false;
+    exit: async (abort: AbortSignal, overlap: boolean) => {
+      show(index);
       await animate(
         motion.book.close,
         (p) => {
@@ -336,17 +372,16 @@ export const createBook = async (
         },
         abort,
       );
-      void animate(
+      const departure = animate(
         motion.book.depart,
         (p) => {
-          setCover(0);
-          root.position.x += p * p * 7.8;
-          root.position.y = ease(p) * 0.65;
-          root.rotation.z = -0.17 * p;
+          positionClosed(p * p);
           render();
         },
         abort,
-      ).catch(() => {});
+      );
+      if (overlap) void departure.catch(() => {});
+      else await departure;
     },
     dispose: () => {
       disposed = true;

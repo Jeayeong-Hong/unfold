@@ -2,7 +2,10 @@
 
 import { createContext, useContext } from "react";
 
-export type ExitScene = (signal: AbortSignal) => Promise<void>;
+export type ExitScene = (
+  signal: AbortSignal,
+  overlap: boolean,
+) => Promise<void>;
 
 export const TransitionContext = createContext({
   navigate: (_href: string) => {},

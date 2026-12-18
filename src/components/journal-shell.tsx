@@ -175,7 +175,7 @@ export const JournalShell = ({
         href === "/travel" ? import("@/domains/motion/aircraft") : null;
       if (exitScene.current) {
         setPhase("exiting");
-        await exitScene.current(signal);
+        await exitScene.current(signal, Boolean(effect || flight));
       }
       signal.throwIfAborted();
       setPhase("transitioning");
