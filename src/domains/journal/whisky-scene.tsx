@@ -1,30 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { JournalDialog } from "@/components/journal-dialog";
 import { Photo } from "@/components/photo";
 import { highQuality, motionEnabled } from "@/config/motion";
 import type { Book } from "@/domains/motion/book";
 import { clamp } from "@/domains/motion/timeline";
 import { useSceneTransition } from "@/domains/motion/transition-context";
 import { type Whisky, whiskies } from "./whisky-data";
+import { WhiskyTools } from "./whisky-tools";
 
-const control =
-  "border border-[#81817c] px-3 py-2.5 text-[13px] enabled:hover:bg-paper enabled:hover:text-ink disabled:opacity-45";
+type BookMode = "pending" | "book" | "html";
 
-const TastingNotes = ({
-  whisky,
-  isCanvas,
-}: {
-  whisky: Whisky;
-  isCanvas: boolean;
-}) => (
+const TastingNotes = ({ whisky, mode }: { whisky: Whisky; mode: BookMode }) => (
   <article
     className={
-      isCanvas
+      mode === "book"
         ? "sr-only"
-        : "grid min-h-[320px] overflow-hidden border-[6px] border-[#202020] bg-[#f4f3ef] text-ink shadow-xl md:grid-cols-2"
+        : `${mode === "pending" ? "[@media(scripting:enabled)]:sr-only" : ""} grid min-h-[320px] overflow-hidden border-[6px] border-[#202020] bg-[#f4f3ef] text-ink shadow-xl md:grid-cols-2`
     }
   >
     <div className="flex flex-col justify-center p-6 sm:p-[10%]">
@@ -52,7 +44,7 @@ const TastingNotes = ({
         </dd>
       </dl>
     </div>
-    {!isCanvas && (
+    {mode !== "book" && (
       <div className="relative min-h-[320px] border-t border-rule md:border-t-0 md:border-l">
         <Photo name="whisky" sizes="(max-width: 767px) 90vw, 45vw" />
       </div>
@@ -63,24 +55,38 @@ const TastingNotes = ({
 type Gesture = {
   x: number;
   direction: number;
+  initial: number;
   progress: number;
   pointer: number;
 };
 
+const edgePreview = 0.065;
+
 export const WhiskyScene = () => {
   const [page, setPage] = useState(0);
-  const [rendered, setRendered] = useState(false);
+  const [mode, setMode] = useState<BookMode>("pending");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const model = useRef<Book>(null);
+  const entrance = useRef<Promise<void>>(null);
   const action = useRef<AbortController>(null);
   const gesture = useRef<Gesture>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const preview = useRef(0);
+  const loading = mode === "pending";
   const { registerExit } = useSceneTransition();
 
   useEffect(() => {
-    if (!motionEnabled() || !highQuality() || !canvas.current) return;
+    if (
+      !motionEnabled() ||
+      !highQuality() ||
+      !canvas.current ||
+      !stage.current
+    ) {
+      setMode("html");
+      return;
+    }
+    const bounds = stage.current;
     const target = canvas.current;
     const abort = new AbortController();
     const contextLost = (event: Event) => {
@@ -88,30 +94,29 @@ export const WhiskyScene = () => {
       abort.abort();
       action.current?.abort();
       model.current = null;
-      setRendered(false);
+      setMode("html");
       setBusy(false);
-      setLoading(false);
     };
     target.addEventListener("webglcontextlost", contextLost);
     let book: Book | undefined;
-    void (async () => {
-      setLoading(true);
+    entrance.current = (async () => {
       try {
         const { createBook } = await import("@/domains/motion/book");
-        book = await createBook(target, abort.signal);
+        book = await createBook(target, bounds, abort.signal);
         if (abort.signal.aborted) return;
         model.current = book;
-        setRendered(true);
+        setMode("book");
         setBusy(true);
-        try {
-          await book.enter(abort.signal);
-        } finally {
-          if (!abort.signal.aborted) setBusy(false);
-        }
+        await book.enter(abort.signal);
       } catch {
-        if (!abort.signal.aborted) setRendered(false);
+        if (abort.signal.aborted) return;
+        model.current = null;
+        setMode("html");
       } finally {
-        if (!abort.signal.aborted) setLoading(false);
+        if (!abort.signal.aborted) {
+          entrance.current = null;
+          setBusy(false);
+        }
       }
     })();
     return () => {
@@ -125,13 +130,15 @@ export const WhiskyScene = () => {
 
   useEffect(
     () =>
-      registerExit(async (signal) => {
-        if (!model.current || loading) return;
+      registerExit(async (signal, overlap) => {
+        await entrance.current;
+        signal.throwIfAborted();
+        if (!model.current) return;
         action.current?.abort();
         gesture.current = null;
         setBusy(true);
         try {
-          await model.current.exit(signal);
+          await model.current.exit(signal, overlap);
         } catch (error) {
           if (signal.aborted) {
             model.current?.show(page);
@@ -140,7 +147,7 @@ export const WhiskyScene = () => {
           throw error;
         }
       }),
-    [loading, page, registerExit],
+    [page, registerExit],
   );
 
   const turn = async (target: number, from = 0, finish = true) => {
@@ -148,13 +155,16 @@ export const WhiskyScene = () => {
       target < 0 ||
       target >= whiskies.length ||
       target === page ||
-      action.current
+      action.current ||
+      busy ||
+      loading
     )
       return;
     if (!model.current) {
       if (finish) setPage(target);
       return;
     }
+    preview.current = 0;
     const abort = new AbortController();
     action.current = abort;
     setBusy(true);
@@ -173,7 +183,9 @@ export const WhiskyScene = () => {
     const onKey = (event: KeyboardEvent) => {
       if (
         busy ||
-        dialog.current?.open ||
+        loading ||
+        document.querySelector("dialog[open]") ||
+        event.target instanceof HTMLInputElement ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey
@@ -189,36 +201,48 @@ export const WhiskyScene = () => {
   });
 
   const pointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (busy || event.button !== 0) return;
+    if (busy || event.button !== 0 || gesture.current) return;
     const rect = event.currentTarget.getBoundingClientRect();
+    const direction = event.clientX - rect.left >= rect.width / 2 ? 1 : -1;
+    const initial = direction === preview.current ? edgePreview : 0;
+    preview.current = 0;
     gesture.current = {
       x: event.clientX,
-      direction: event.clientX - rect.left >= rect.width / 2 ? 1 : -1,
-      progress: 0,
+      direction,
+      initial,
+      progress: initial,
       pointer: event.pointerId,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const pointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (busy) return;
+    if (busy || loading) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const active = gesture.current;
     if (!active) {
       if (event.pointerType !== "mouse" || !model.current) return;
       const edge = (event.clientX - rect.left) / rect.width;
-      if (edge > 0.87 && page < whiskies.length - 1)
-        model.current.drag(page + 1, 0.065, 0.67);
-      else if (edge < 0.13 && page > 0)
-        model.current.drag(page - 1, 0.065, 0.67);
+      const direction = edge > 0.87 ? 1 : edge < 0.13 ? -1 : 0;
+      const next = whiskies[page + direction] ? direction : 0;
+      if (preview.current === next) return;
+      preview.current = next;
+      if (next) model.current.drag(page + next, edgePreview, 0.6);
       else model.current.show(page);
       return;
     }
     if (event.pointerId !== active.pointer) return;
     const delta = active.x - event.clientX;
+    if (Math.abs(delta) < 5 && active.progress === active.initial) return;
     if (event.pointerType === "touch" && Math.abs(delta) > 10)
       active.direction = Math.sign(delta);
-    active.progress = clamp((delta * active.direction) / (rect.width * 0.46));
+    active.progress = clamp(
+      active.initial + (delta * active.direction - 5) / (rect.width * 0.46),
+    );
+    if (!whiskies[page + active.direction]) {
+      model.current?.show(page);
+      return;
+    }
     model.current?.drag(page + active.direction, active.progress, 0.6);
   };
 
@@ -238,42 +262,40 @@ export const WhiskyScene = () => {
   return (
     <section
       aria-labelledby="whisky-title"
-      className="flex flex-1 flex-col bg-[#343433] px-5 pt-5 pb-8 text-paper sm:px-[4vw]"
+      className="relative flex flex-1 flex-col bg-[#343433] px-5 py-5 text-paper sm:px-[4vw]"
     >
-      <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2">
-        <h1
-          id="whisky-title"
-          className="font-serif text-[clamp(29px,3vw,43px)] tracking-tight"
-        >
-          Tasting Journal
-        </h1>
-        <p className="font-mono text-[11px] tracking-widest text-[#deded7]">
-          THE WHISKY COLLECTION
-        </p>
-      </div>
-      <div className="relative my-3 md:min-h-[min(68dvh,63vw)]">
-        <TastingNotes whisky={whisky} isCanvas={rendered} />
-        <div
-          className={
-            rendered
-              ? "relative h-[min(69dvh,65vw)] min-h-[385px]"
-              : "pointer-events-none absolute inset-0 opacity-0"
-          }
-          aria-hidden="true"
-        >
-          <canvas ref={canvas} className="absolute inset-0 size-full" />
-        </div>
+      <WhiskyTools
+        disabled={busy || loading}
+        onSelect={(index) => void turn(index)}
+      />
+      <canvas
+        ref={canvas}
+        inert
+        className="pointer-events-none absolute inset-0 size-full"
+        hidden={mode === "html"}
+      />
+      <div
+        ref={stage}
+        className="relative my-3 flex min-h-52 flex-1 flex-col [container-type:inline-size]"
+      >
+        <TastingNotes whisky={whisky} mode={mode} />
+        <span aria-live="polite" className="sr-only">
+          {whisky.name}
+        </span>
         <button
           type="button"
           aria-label="책 페이지 넘기기"
-          disabled={busy}
-          className="absolute inset-0 touch-pan-y focus-visible:outline-offset-0"
+          disabled={busy || loading}
+          className={`absolute inset-0 touch-pan-y focus-visible:outline-offset-0 ${mode === "book" ? "m-auto aspect-[1.75] h-[min(94%,54cqw)]" : ""}`}
           onPointerDown={pointerDown}
           onPointerMove={pointerMove}
           onPointerUp={(event) => pointerEnd(event, false)}
           onPointerCancel={(event) => pointerEnd(event, true)}
           onPointerLeave={() => {
-            if (!gesture.current && !busy) model.current?.show(page);
+            if (!gesture.current && !busy && preview.current) {
+              preview.current = 0;
+              model.current?.show(page);
+            }
           }}
           onClick={(event) => {
             if (event.detail === 0)
@@ -281,68 +303,6 @@ export const WhiskyScene = () => {
           }}
         />
       </div>
-      <div className="mx-auto flex w-full max-w-[1450px] items-center justify-between gap-2">
-        <button
-          className={control}
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => dialog.current?.showModal()}
-          disabled={busy}
-        >
-          ≡ 목차
-        </button>
-        <p className="font-mono text-xs" aria-live="polite">
-          {String(page + 1).padStart(2, "0")} /{" "}
-          {String(whiskies.length).padStart(2, "0")}
-        </p>
-        <div className="flex gap-2">
-          <button
-            className={control}
-            type="button"
-            aria-label="이전 페이지"
-            disabled={page === 0 || busy}
-            onClick={() => void turn(page - 1)}
-          >
-            ‹ 이전
-          </button>
-          <button
-            className={control}
-            type="button"
-            aria-label="다음 페이지"
-            disabled={page === whiskies.length - 1 || busy}
-            onClick={() => void turn(page + 1)}
-          >
-            다음 ›
-          </button>
-        </div>
-      </div>
-      <Link
-        href={`/whisky/${whisky.slug}`}
-        className="mt-4 self-center text-xs underline underline-offset-4"
-      >
-        {whisky.name} 기록 읽기
-      </Link>
-      <JournalDialog dialog={dialog} id="tasting-index" title="Tasting index">
-        <ol>
-          {whiskies.map((item, index) => (
-            <li key={item.slug} className="border-b border-rule">
-              <button
-                type="button"
-                className="flex w-full justify-between py-4 text-left hover:underline"
-                onClick={() => {
-                  dialog.current?.close();
-                  void turn(index);
-                }}
-              >
-                {item.name}
-                <small className="font-mono text-muted">
-                  PAGE {String(index * 2 + 2).padStart(2, "0")}
-                </small>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </JournalDialog>
     </section>
   );
 };
