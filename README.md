@@ -72,10 +72,6 @@ src/
 
 Home, Development, Whisky, Travel, Archive와 글 상세는 각각 독립적인 Next.js 경로입니다. 공통 레이아웃의 전환 관리자가 모션과 URL 변경을 연결합니다. Development에는 GPU 포인트 셰이더와 입자 위치에 따른 마스크를 사용합니다. Whisky는 하드커버, 제본, 종이 스택과 휘어지는 종이를 렌더링합니다. Travel은 GLB 기체의 실제 가림 영역을 샘플링합니다. 모바일 Whisky, WebGL 미지원, 모션 감소 환경에서는 HTML 본문과 기본 탐색을 제공합니다.
 
-## 디자인 및 에셋
-
-- [ChatGPT Sites 프로토타입](https://jaeyeong-interactive-journal.x-gnoey.chatgpt.site)의 다섯 화면을 Playwright로 확인했습니다. 사진 아틀라스 `assets/editorial.webp`를 위스키, 교토, 항공기 창밖 사진으로 분리하고 WebP로 재인코딩했습니다.
-- `public/models/b737.glb`는 [amvlab의 로고 없는 B737 모델](https://github.com/amvlab/aircraft-models/blob/91d835e8e851b2317fe79af291c9fed6153fd525/models/B737_nologo.glb)입니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)에 따라 사용하며 GLB 파일은 복사 후 이름만 변경했습니다.
 
 ## 코드 품질과 CI
 
