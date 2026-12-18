@@ -105,13 +105,17 @@ export const JournalShell = ({
     };
   }, []);
 
-  const preload = (href: string) => {
+  const preload = async (href: string) => {
     router.prefetch(href);
     if (!motionEnabled()) return;
-    if (href === "/travel") {
-      void import("@/domains/motion/aircraft")
-        .then(({ preloadAircraft }) => preloadAircraft())
-        .catch(() => {});
+    if (href === "/travel" && href !== pathname) {
+      try {
+        const { preloadAircraft } = await import("@/domains/motion/aircraft");
+        if (!running.current && aircraftCanvas.current)
+          preloadAircraft(aircraftCanvas.current);
+      } catch {
+        // A missing WebGL context must not prevent normal navigation.
+      }
     }
     if (href === "/whisky") {
       void import("@/domains/motion/book")
@@ -173,9 +177,9 @@ export const JournalShell = ({
         href === "/development" ? import("@/domains/motion/binary-rain") : null;
       const flight =
         href === "/travel" ? import("@/domains/motion/aircraft") : null;
-      if (exitScene.current) {
+      if (exitScene.current && !flight) {
         setPhase("exiting");
-        await exitScene.current(signal, Boolean(effect || flight));
+        await exitScene.current(signal, Boolean(effect));
       }
       signal.throwIfAborted();
       setPhase("transitioning");
@@ -194,7 +198,17 @@ export const JournalShell = ({
         const { playAircraft } = await flight;
         setFlying(true);
         await paint();
-        await playAircraft({ canvas: aircraftCanvas.current, signal, reveal });
+        // Let the book close under the incoming clouds.
+        signal.throwIfAborted();
+        const closing = exitScene.current?.(signal, true).catch(() => {});
+        await playAircraft({
+          canvas: aircraftCanvas.current,
+          signal,
+          reveal: async () => {
+            await closing;
+            await reveal();
+          },
+        });
       } else {
         await reveal();
       }
