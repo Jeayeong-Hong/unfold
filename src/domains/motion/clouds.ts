@@ -65,6 +65,7 @@ uniform highp sampler3D volume;
 uniform float aspect;
 uniform float time;
 uniform float progress;
+uniform float clearing;
 uniform float bank;
 uniform float pitch;
 varying vec2 screen;
@@ -128,9 +129,9 @@ void main() {
   float eddies = clamp(.85 * nearCloud + .58 * mist, -.27, .27);
   float front = screen.x * .29 + screen.y * .06 + eddies;
   // front is bounded by [-.27, .62]. Even the last wisp reaches full
-  // opacity at COVER_FROM and stays opaque until COVER_TO.
+  // opacity at COVER_FROM and stays opaque until the cloud exit starts.
   float entering = smoothstep(-.42, .44, 1.78 * progress / COVER_FROM - .72 - front);
-  float leaving = smoothstep(-.42, .44, 1.76 * (1. - progress) / (1. - COVER_TO) - 1.05 + front);
+  float leaving = smoothstep(-.42, .44, 1.76 * (1. - clearing) - 1.05 + front);
   float cover = entering * leaving;
   float sky = cover > 0. ? atmosphere(eye, ray, jitter) : 0.;
   // Wisps cross in front of the wing, with thicker vapour at both edges.

@@ -73,6 +73,7 @@ const flightScene = (canvas: HTMLCanvasElement) => {
   const bank = { value: 0 };
   const pitch = { value: 0.108 };
   const progress = { value: 0 };
+  const clearing = { value: 0 };
   const shutter = new Vector2();
   const clouds = new ShaderMaterial({
     uniforms: {
@@ -82,11 +83,11 @@ const flightScene = (canvas: HTMLCanvasElement) => {
       bank,
       pitch,
       progress,
+      clearing,
     },
     defines: {
       STEPS: desktop ? 94 : 36,
       COVER_FROM: motion.aircraft.coverFrom,
-      COVER_TO: motion.aircraft.coverTo,
     },
     vertexShader: screenVertex,
     fragmentShader: cloudsFragment,
@@ -130,11 +131,12 @@ const flightScene = (canvas: HTMLCanvasElement) => {
       Math.ceil(canvas.height * scale),
     );
   };
-  const draw = (t: number, elapsed: number) => {
+  const draw = (t: number, elapsed: number, cloudExit = 0) => {
     if (renderer.getContext().isContextLost())
       throw new Error("Flight context lost");
     resize();
     progress.value = t;
+    clearing.value = cloudExit;
     time.value = elapsed;
     const vibration =
       0.002 * Math.sin(39 * elapsed) + 0.004 * Math.sin(14 * elapsed);
@@ -212,32 +214,34 @@ export const playAircraft = async ({
     flight.draw(0, 0);
     await paint();
     const { duration, coverFrom, coverTo } = motion.aircraft;
-    const start = performance.now();
-    let last = start;
-    let t = 0;
-    let ready = false;
-    let failure: unknown;
+    let last = performance.now();
+    let elapsed = 0;
+    let clearFrom = Infinity;
+    let cloudExit = 0;
+    let failure: { error: unknown } | undefined;
+
     const commit = async () => {
       try {
         await reveal();
-        ready = true;
+        clearFrom = Math.max(coverTo, elapsed);
       } catch (error) {
-        failure = error;
+        failure = { error };
       }
     };
-    while (t < 1) {
+
+    while (cloudExit < 1) {
       await paint();
       signal.throwIfAborted();
-      if (failure) throw failure;
+      if (failure) throw failure.error;
       const now = performance.now();
-      const next = clamp(t + Math.min(64, now - last) / duration);
+      const wasCovered = elapsed >= coverFrom;
+      // Limit individual steps after a long frame. The flight advances on
+      // every frame, while only the cloud cover waits for the next scene.
+      elapsed += Math.min(64, now - last) / duration;
       last = now;
-      // The bounded density field saturates across every ray in this interval.
-      // Keep air moving while Next finishes the route and decodes the hero.
-      const crossing = t < coverFrom && next >= coverFrom;
-      t = ready ? next : Math.min(next, coverTo);
-      flight.draw(t, (now - start) / duration);
-      if (crossing) {
+      cloudExit = clamp((elapsed - clearFrom) / (1 - coverTo));
+      flight.draw(clamp(elapsed), elapsed, cloudExit);
+      if (!wasCovered && elapsed >= coverFrom) {
         canvas.dataset.occlusion = "full";
         void commit();
       }
