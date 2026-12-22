@@ -47,8 +47,8 @@ export const SelectionBar = ({
     </button>
   );
   return (
-    <div className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule bg-paper py-2 text-xs sm:gap-x-6 sm:text-sm">
-      <label className="flex cursor-pointer items-center gap-3 py-2 sm:gap-6">
+    <div className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-rule bg-paper px-3 py-2 text-xs sm:gap-x-5 sm:px-5 sm:text-sm">
+      <label className="flex cursor-pointer items-center gap-3 py-2 sm:gap-5">
         <input
           type="checkbox"
           className="size-4 cursor-pointer accent-ink"
@@ -60,19 +60,18 @@ export const SelectionBar = ({
         />
         전체 선택
       </label>
-      <output className="mr-auto text-muted">
+      <output className="mr-auto min-w-16 text-muted">
         {pending ? "처리 중…" : count ? `${count}개 선택됨` : `총 ${total}개`}
       </output>
-      <div className="ml-auto flex items-center gap-4">
-        {count > 0 && (
-          <button
-            type="button"
-            onClick={() => onSelect(false)}
-            className="py-2 hover:underline"
-          >
-            선택 해제
-          </button>
-        )}
+      <div className="ml-auto flex items-center gap-3 sm:gap-4">
+        <button
+          type="button"
+          disabled={!count || pending}
+          onClick={() => onSelect(false)}
+          className={`py-2 hover:underline ${count ? "" : "invisible"}`}
+        >
+          선택 해제
+        </button>
         {trash && button("purge")}
         {button(trash ? "restore" : "trash")}
       </div>

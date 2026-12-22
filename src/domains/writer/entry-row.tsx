@@ -19,8 +19,8 @@ type Props = {
 export const EntryRow = ({ entry, checked, toggle, onOpen }: Props) => {
   const article = currentArticle(entry);
   return (
-    <li className="flex items-center gap-3 border-b border-rule has-checked:bg-black/[.04] sm:gap-6">
-      <label className="-m-2 flex cursor-pointer p-2">
+    <li className="flex items-center gap-3 border-b border-rule px-3 has-checked:bg-black/[.04] sm:gap-5 sm:px-5">
+      <label className="-m-2.5 flex shrink-0 cursor-pointer p-2.5">
         <input
           type="checkbox"
           className="size-4 cursor-pointer accent-ink"
@@ -53,22 +53,24 @@ export const EntryRow = ({ entry, checked, toggle, onOpen }: Props) => {
         </span>
         <span className="shrink-0 text-xs text-muted">{status(entry)}</span>
       </button>
-      {entry.live && !entry.deleted && (
-        <Link
-          href={`/${entry.live.category}/${entry.live.slug}`}
-          className="shrink-0 py-3 text-xs hover:underline"
-          target="_blank"
+      <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+        {entry.live && !entry.deleted && (
+          <Link
+            href={`/${entry.live.category}/${entry.live.slug}`}
+            className="py-3 text-xs hover:underline"
+            target="_blank"
+          >
+            보기<span className="sr-only"> (새 탭)</span>
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={onOpen}
+          className="py-3 text-sm underline underline-offset-4"
         >
-          보기<span className="sr-only"> (새 탭)</span>
-        </Link>
-      )}
-      <button
-        type="button"
-        onClick={onOpen}
-        className="shrink-0 py-3 text-sm underline underline-offset-4"
-      >
-        {entry.deleted ? "복원하기" : "편집"}
-      </button>
+          {entry.deleted ? "복원하기" : "편집"}
+        </button>
+      </div>
     </li>
   );
 };
