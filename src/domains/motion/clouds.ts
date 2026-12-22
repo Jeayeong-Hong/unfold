@@ -86,7 +86,7 @@ float density(vec3 p) {
 // keeps the closest cloud banks detailed all the way to the horizon.
 float atmosphere(vec3 eye, vec3 ray, float jitter) {
   float sky = .255 + .66 * exp(-max(ray.y,0.) * 6.9) - .17 * ray.x;
-  vec3 cirrus = vec3(ray.x - time * .09, ray.y * 3., time * .024);
+  vec3 cirrus = vec3(ray.x + time * .09, ray.y * 3., time * .024);
   sky += .25 * turbulence(cirrus * .42);
   if (ray.y >= 0.) return sky;
   float transmittance = 1.;
@@ -118,13 +118,13 @@ void main() {
   vec2 uv = (screen - .5) * vec2(aspect, 1.);
   uv.y += uv.x * bank;
   vec3 ray = normalize(vec3(uv * .73 - vec2(0., pitch), -1.));
-  vec3 eye = vec3(-time * 6., 4.32 - .45 * progress, -time * 3.);
+  vec3 eye = vec3(time * 6., 4.32 - .45 * progress, -time * 3.);
   vec3 hash = fract(gl_FragCoord.xyx * .1031);
   hash += dot(hash, hash.yzx + 33.33);
   float jitter = fract((hash.x + hash.y) * hash.z);
-  vec3 drift = vec3(uv - vec2(2.2, .21) * time, .15 * time);
+  vec3 drift = vec3(uv + vec2(2.2, -.21) * time, .15 * time);
   float nearCloud = turbulence(drift * .42);
-  float mist = turbulence((drift + vec3(time, .18, .89)) * .29);
+  float mist = turbulence((drift + vec3(-time, .18, .89)) * .29);
   float eddies = clamp(.85 * nearCloud + .58 * mist, -.27, .27);
   float front = screen.x * .29 + screen.y * .06 + eddies;
   // front is bounded by [-.27, .62]. Even the last wisp reaches full

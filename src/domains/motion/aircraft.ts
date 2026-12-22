@@ -47,6 +47,7 @@ const flightScene = (canvas: HTMLCanvasElement) => {
   const renderer = makeRenderer(canvas);
   const scene = new Scene();
   const wing = createWing(desktop);
+  wing.rotation.y = 1.76;
   // Compile the PBR pass before the tip enters the frustum.
   wing.traverse((object) => {
     object.frustumCulled = false;
@@ -70,7 +71,7 @@ const flightScene = (canvas: HTMLCanvasElement) => {
   const time = { value: 0 };
   const aspect = { value: 1 };
   const bank = { value: 0 };
-  const pitch = { value: 0 };
+  const pitch = { value: 0.108 };
   const progress = { value: 0 };
   const shutter = new Vector2();
   const clouds = new ShaderMaterial({
@@ -137,27 +138,17 @@ const flightScene = (canvas: HTMLCanvasElement) => {
     time.value = elapsed;
     const vibration =
       0.002 * Math.sin(39 * elapsed) + 0.004 * Math.sin(14 * elapsed);
-    bank.value = 0.038 * Math.sin(5 * t) + vibration;
-    pitch.value = 0.066 + 0.025 * Math.sin(4 * t);
+    bank.value = vibration;
     camera.rotation.set(-pitch.value, 0, bank.value);
-    const distance = 10.2 + 55 * (t - 0.64) ** 2;
-    const offset = t - 0.45;
-    const sweep = 7.1 + 9 * Math.max(0, 1 / aspect.value - 0.75);
-    const tip = 0.58 + 1.16 * offset + sweep * offset ** 3;
-    const yaw = 0.62 - offset * 0.52;
-    wing.rotation.set(0.015 * Math.sin(t * 7), yaw, vibration);
-    // Track the outer slat in projection. The root passes below the camera.
-    wing.position.set(
-      (tip - 0.5) * distance * 0.73 * aspect.value -
-        16.6 * Math.cos(yaw) +
-        7.64 * Math.sin(yaw),
-      -2.59 + 0.39 * Math.sin(6 * t) + vibration * 4,
-      -distance + 16.6 * Math.sin(yaw) + 7.64 * Math.cos(yaw),
-    );
-    shutter.set(
-      (1.16 + 3 * sweep * offset ** 2) * 0.0015,
-      0.0008 * Math.sin(t * 6),
-    );
+    // Pan across a fixed heading. Moving the frustum keeps the near root
+    // and distant tip travelling right together, even in portrait.
+    const sweep = 1.35 + 1.35 / aspect.value;
+    const offset = t - 0.46 + 0.08 * Math.max(0, 1 - aspect.value);
+    const pan = sweep * (offset + 1.25 * offset ** 3);
+    const { width, height } = canvas;
+    camera.setViewOffset(width, height, -pan * width, 0, width, height);
+    wing.position.set(6.95, -2.93 + vibration * 3, 0.35 + t);
+    shutter.set(sweep * (1 + 3.75 * offset ** 2) * 0.0015, 0);
 
     renderer.setRenderTarget(metal);
     renderer.render(scene, camera);

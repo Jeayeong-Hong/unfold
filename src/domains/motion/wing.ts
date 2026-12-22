@@ -9,21 +9,14 @@ import {
   SRGBColorSpace,
 } from "three";
 
-// Span, rise, leading edge and chord in metres. Closely spaced stations
-// describe the continuous bend into the swept winglet.
-const stations = [
-  [0, 0, 0, 6.1],
-  [5, 0.33, -2.3, 4.05],
-  [10, 0.75, -4.6, 2.91],
-  [14, 1.19, -6.44, 2],
-  [16.6, 1.57, -7.64, 1.41],
-  [16.95, 1.65, -7.82, 1.32],
-  [17.22, 1.77, -7.99, 1.26],
-  [17.43, 1.96, -8.18, 1.22],
-  [17.62, 2.22, -8.35, 1.21],
-  [18.98, 3.68, -9.02, 0.75],
-  [19.05, 3.72, -9.06, 0.63],
-];
+// Linear taper and constant dihedral keep both edges straight to the tip.
+// The leading edge faces local +Z and the flaps trail towards -Z.
+const span = 17;
+const section = (x: number) => ({
+  y: 0.105 * x,
+  z: -0.46 * x,
+  chord: 5.6 - 4.1 * (x / span),
+});
 
 const airfoil = () => {
   const geometry = new BufferGeometry();
@@ -31,10 +24,8 @@ const airfoil = () => {
   const uvs = [];
   const indices = [];
   const segments = 80;
-  for (const [row, [x, y, z, chord]] of stations.entries()) {
-    const next = stations[Math.min(row + 1, stations.length - 1)];
-    const prev = stations[Math.max(row - 1, 0)];
-    const angle = Math.atan2(next[1] - prev[1], next[0] - prev[0]);
+  for (let row = 0; row <= span; row++) {
+    const { y, z, chord } = section(row);
     for (let i = 0; i <= segments; i++) {
       const a = (2 * Math.PI * i) / segments;
       const u = (1 - Math.cos(a)) / 2;
@@ -42,16 +33,12 @@ const airfoil = () => {
       const height =
         chord *
         (0.019 * Math.sin(Math.PI * u) + Math.sin(a) * (0.079 - 0.058 * u));
-      positions.push(
-        x - height * Math.sin(angle),
-        y + height * Math.cos(angle),
-        z + chord * u,
-      );
-      uvs.push((x + Math.max(0, y - 1.6)) / 21.2, 1 - u);
+      positions.push(row, y + height, z - chord * u);
+      uvs.push(row / span, 1 - u);
       if (!row || !i) continue;
       const b = row * (segments + 1) + i;
       const p = b - segments - 1;
-      indices.push(p - 1, p, b, p - 1, b, b - 1);
+      indices.push(p - 1, b, p, p - 1, b - 1, b);
     }
   }
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -64,7 +51,8 @@ const airfoil = () => {
 const panelSurface = (desktop: boolean) => {
   const canvas = document.createElement("canvas");
   const scale = desktop ? 1 : 0.5;
-  canvas.width = 4096 * scale;
+  const textureWidth = 4096;
+  canvas.width = textureWidth * scale;
   canvas.height = 1024 * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Wing texture unavailable");
@@ -75,7 +63,7 @@ const panelSurface = (desktop: boolean) => {
     const y = bands[i];
     const h = bands[i + 1] - y;
     const width = [540, 540, 212, 212, 212, 385, 770, 770][i];
-    for (let x = 0; x < canvas.width; x += width) {
+    for (let x = 0; x < textureWidth; x += width) {
       const tone = shade + 6 * Math.sin(0.35 * x + i);
       ctx.fillStyle = `rgb(${tone} ${tone} ${tone})`;
       ctx.fillRect(x, y, width, h);
@@ -105,11 +93,9 @@ const panelSurface = (desktop: boolean) => {
     ctx.roundRect(x, 523, 62, 40, 16);
     ctx.stroke();
   }
-  // Unmarked graphite tip with a polished leading edge.
-  ctx.fillStyle = "#252525";
-  ctx.fillRect(3490, 34, 606, 990);
-  ctx.fillStyle = "#505050";
-  ctx.fillRect(3490, 938, 606, 86);
+  // Narrow end panel flush with the rest of the wing.
+  ctx.fillStyle = "#555";
+  ctx.fillRect(4020, 34, 76, 990);
   return canvas;
 };
 
@@ -167,10 +153,12 @@ export const createWing = (desktop: boolean) => {
     roughness: 0.76,
   });
   const shape = fairing();
-  for (const [x, y, z, chord] of stations.slice(1, 4)) {
+  for (const x of [5, 10, 14]) {
+    const { y, z, chord } = section(x);
     const pod = new Mesh(shape, housing);
-    pod.position.set(x, y - 0.035 * chord, z + 0.49 * chord);
-    pod.scale.setScalar(chord * 0.94);
+    pod.rotation.y = Math.PI;
+    pod.position.set(x, y - 0.035 * chord, z - 0.49 * chord);
+    pod.scale.setScalar(chord * 0.86);
     wing.add(pod);
   }
   return wing;
