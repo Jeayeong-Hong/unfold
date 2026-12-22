@@ -72,7 +72,9 @@ export const SceneLink = ({
 export const JournalShell = ({
   children,
   rainPreview,
+  writing,
 }: {
+  writing: boolean;
   children: ReactNode;
   rainPreview: ReactNode;
 }) => {
@@ -278,9 +280,16 @@ export const JournalShell = ({
       </main>
       <footer className="relative z-10 flex h-[50px] shrink-0 items-center justify-between border-t border-rule bg-paper px-5 font-mono text-[11px] text-muted sm:px-[5vw]">
         <span>© unfold 2026</span>
-        <Link className="hover:underline" href="/archive">
-          Archive
-        </Link>
+        <div className="flex items-center gap-5">
+          {writing && pathname !== "/write" && (
+            <Link href="/write" prefetch={false} className="hover:underline">
+              글 관리
+            </Link>
+          )}
+          <Link className="hover:underline" href="/archive">
+            Archive
+          </Link>
+        </div>
       </footer>
       <JournalDialog dialog={dialog} id="journal-index" title="Index">
         <ul>

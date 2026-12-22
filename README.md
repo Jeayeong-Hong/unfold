@@ -50,6 +50,7 @@ src/
   components/        # 여러 도메인에서 재사용하는 UI
   config/            # 사이트 전역 설정
   domains/
+    writer/          # 작성자 인증, 편집기, 저장소와 발행 처리
     post/            # 게시글 모델, 조회, 변환, 게시글 UI
     journal/         # 카테고리 화면과 테이스팅 데이터
     motion/          # 타임라인, GPU 파티클, 책과 항공기
@@ -65,6 +66,18 @@ src/
 | 변수 | 용도 |
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | metadata, canonical URL, sitemap, RSS의 기준 URL |
+| `UNFOLD_WRITER_KEY` | 작성자 전용 비밀 키. 공백을 제외하고 최소 32자 |
+| `UNFOLD_LOCAL_JOURNAL` | 로컬 전용 저장 디렉터리. Vercel에서는 무시 |
+| `BLOB_READ_WRITE_TOKEN` | 비공개 Vercel Blob 저장소 연결 시 설정되는 서버 토큰 |
+
+## 글 관리
+
+로컬에서는 `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`로 로컬 전용 키를 생성하고 `.env.local`에 키와 `UNFOLD_LOCAL_JOURNAL=.local/journal`을 설정합니다. 운영 환경에서는 별도로 생성한 키와 비공개 Blob 저장소를 Production에만 연결합니다. 키와 저장소가 모두 설정되면 푸터에 **글 관리**가 나타납니다. `/write`에서 키로 로그인하면 7일간 유지됩니다. 키를 교체하고 재배포하면 기존 세션이 만료됩니다.
+
+- **새 글 쓰기**에서 카테고리, 제목과 Markdown 본문을 입력합니다. 본문 이미지는 URL로 삽입합니다. 글 주소는 비워 두면 발행 시 자동 생성됩니다.
+- 입력을 멈추고 2.5초 후에 비공개 초안을 저장합니다. Ctrl 또는 ⌘와 S를 눌러 즉시 저장할 수도 있습니다. 공개 중인 글은 **수정 발행**까지 이전 공개본을 유지합니다.
+- **비공개로 전환**하면 글을 초안으로 돌립니다. **삭제**하면 휴지통에 보관하며 복원 시 삭제 전 공개 상태로 돌아갑니다. **영구 삭제**는 되돌릴 수 없습니다.
+- 관리 화면에서 변경한 글은 `journal/entries-v1.json`에 저장됩니다. 공개본과 초안, 삭제 상태를 분리하고 저장 시 글 버전과 저장소의 ETag를 확인합니다. 기존 MDX 원문과 Git 이력은 변경하지 않습니다. 원래 포함된 글을 영구 삭제하면 사이트에 다시 나타나지 않도록 삭제 표시만 남깁니다.
 
 ## 콘텐츠와 전환
 

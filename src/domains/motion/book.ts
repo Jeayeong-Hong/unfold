@@ -15,7 +15,7 @@ import {
   ShaderMaterial,
 } from "three";
 import { motion } from "@/config/motion";
-import { whiskies } from "@/domains/journal/whisky-data";
+import type { Whisky } from "@/domains/journal/whisky-data";
 import { makeBookTextures, preloadBook } from "./book-textures";
 import { disposeMeshes, makeRenderer } from "./renderer";
 import { animate, clamp, ease } from "./timeline";
@@ -83,11 +83,12 @@ export const createBook = async (
   canvas: HTMLCanvasElement,
   stage: HTMLElement,
   signal: AbortSignal,
+  whiskies: Whisky[],
 ) => {
   const photo = await preloadBook();
   signal.throwIfAborted();
   const renderer = makeRenderer(canvas);
-  const textures = makeBookTextures(photo);
+  const textures = makeBookTextures(photo, whiskies);
   const scene = new Scene();
   const camera = new OrthographicCamera();
   camera.position.set(0, 0, 7);
@@ -174,7 +175,7 @@ export const createBook = async (
     side: FrontSide,
   });
   const back = new MeshBasicMaterial({
-    map: textures.left[1],
+    map: textures.left[1] ?? textures.left[0],
     side: BackSide,
   });
   const leaf = new Group();

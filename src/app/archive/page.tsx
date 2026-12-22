@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SceneLink } from "@/components/journal-shell";
 import { chapters } from "@/config/journal";
-import { postsFor } from "@/domains/post/posts";
+import { publishedPosts } from "@/domains/post/posts";
 
 export const metadata: Metadata = { title: "Index" };
 const categories = ["development", "whisky", "travel"] as const;
 
-export default function Page() {
+export default async function Page() {
+  const posts = await publishedPosts();
   return (
     <section className="mx-auto w-full max-w-3xl px-5 py-14 sm:px-10">
       <h1 className="border-b border-ink pb-6 font-serif text-6xl tracking-tight">
@@ -24,16 +25,18 @@ export default function Page() {
             </SceneLink>
           </h2>
           <ul className="mt-3">
-            {postsFor(category).map((post) => (
-              <li key={post.slug} className="border-b border-rule">
-                <Link
-                  href={`/${category}/${post.slug}`}
-                  className="block py-4 hover:underline"
-                >
-                  {post.title}
-                </Link>
-              </li>
-            ))}
+            {posts
+              .filter((post) => post.category === category)
+              .map((post) => (
+                <li key={post.slug} className="border-b border-rule">
+                  <Link
+                    href={`/${category}/${post.slug}`}
+                    className="block py-4 wrap-anywhere hover:underline"
+                  >
+                    {post.title}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </section>
       ))}
