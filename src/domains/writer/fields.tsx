@@ -1,5 +1,4 @@
-import type { Article } from "@/domains/post/article";
-import { categories } from "@/domains/post/article";
+import { type Article, categories, topics } from "@/domains/post/article";
 
 export type Patch = (partial: Partial<Article>) => void;
 const notes = [
@@ -50,6 +49,7 @@ export const Fields = ({
             const category = event.target.value as Article["category"];
             update({
               category,
+              topic: "개발 일반",
               photo: category === "whisky" ? "whisky" : "",
               place: "",
             });
@@ -62,6 +62,22 @@ export const Fields = ({
           ))}
         </select>
       </label>
+      {article.category === "development" && (
+        <label className="block text-xs text-muted">
+          개발 주제
+          <select
+            className={fieldStyle}
+            value={article.topic}
+            onChange={(event) =>
+              update({ topic: event.target.value as Article["topic"] })
+            }
+          >
+            {topics.map((topic) => (
+              <option key={topic}>{topic}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {input("slug", "글 주소", "비워두면 자동 생성")}
       {locked && (
         <p className="text-xs leading-5 text-muted">

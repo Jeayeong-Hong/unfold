@@ -6,6 +6,8 @@ import {
   type Article,
   type Change,
   type Entry,
+  moveEntry,
+  type TrashChange,
   validateArticle,
 } from "@/domains/post/article";
 import { isOriginal, mergeEntries, withSource } from "@/domains/post/posts";
@@ -22,10 +24,60 @@ export const logout = async () => {
   redirect("/write");
 };
 
+type Selection = Pick<Entry, "id" | "revision">[];
+
+export const manageTrash = async (
+  selection: Selection,
+  change: TrashChange,
+) => {
+  if (!(await isWriter()))
+    return { error: "로그인이 만료됐습니다. 다시 로그인해 주세요." };
+  if (
+    !Array.isArray(selection) ||
+    !selection.length ||
+    !["trash", "restore", "purge"].includes(change)
+  )
+    return { error: "선택한 글과 작업을 확인해 주세요." };
+  try {
+    const snapshot = await readSnapshot();
+    const current = new Map(
+      mergeEntries(snapshot.entries).map((item) => [item.id, item]),
+    );
+    const entries = new Map(snapshot.entries.map((item) => [item.id, item]));
+    for (const { id, revision } of selection) {
+      const entry = current.get(id);
+      if (
+        !entry ||
+        entry.revision !== revision ||
+        entry.deleted !== (change !== "trash")
+      )
+        return {
+          error:
+            "선택한 글이 변경되어 작업을 중단했습니다. 새로고침 후 다시 선택해 주세요.",
+        };
+      current.delete(id);
+      if (change === "purge" && !isOriginal(id)) entries.delete(id);
+      else entries.set(id, moveEntry(entry, change));
+    }
+    // Commit the whole selection once, conditional on the version we validated.
+    await writeSnapshot({
+      entries: Array.from(entries.values()),
+      etag: snapshot.etag,
+    });
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch {
+    return {
+      error:
+        "처리 결과를 확인할 수 없습니다. 새로고침 후 글 상태를 확인해 주세요.",
+    };
+  }
+};
+
 type Request = {
   id: string;
   revision: number;
-  change: Change;
+  change: Exclude<Change, TrashChange>;
   article: Article;
 };
 type Result = { entry: Entry } | { error: string };
@@ -57,8 +109,7 @@ export const saveEntry = async ({
     const entry: Entry = before
       ? { ...before }
       : { id, live: null, draft: null, deleted: false, revision: 0 };
-    if (entry.deleted !== (change === "restore" || change === "purge"))
-      return { error: "글의 상태를 다시 확인해 주세요." };
+    if (entry.deleted) return { error: "글의 상태를 다시 확인해 주세요." };
     switch (change) {
       case "draft":
       case "publish": {
@@ -104,16 +155,6 @@ export const saveEntry = async ({
         entry.draft = null;
         break;
       }
-      case "trash":
-        entry.deleted = true;
-        break;
-      case "purge":
-        entry.live = null;
-        entry.draft = null;
-        break;
-      case "restore":
-        entry.deleted = false;
-        break;
       case "discard":
         if (!entry.live) return { error: "복원할 공개본이 없습니다." };
         entry.draft = null;
@@ -132,7 +173,6 @@ export const saveEntry = async ({
     const index = entries.findIndex((e) => e.id === id);
     // Only a first publication should move a post ahead of other public posts.
     if (index < 0) entries.unshift(entry);
-    else if (change === "purge" && !isOriginal(id)) entries.splice(index, 1);
     else if (change === "publish" && !before?.live) {
       entries.splice(index, 1);
       entries.unshift(entry);

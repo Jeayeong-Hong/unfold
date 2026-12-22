@@ -5,8 +5,9 @@ import {
   type Change,
   currentArticle,
   type Entry,
+  moveEntry,
 } from "@/domains/post/article";
-import { saveEntry } from "./actions";
+import { manageTrash, saveEntry } from "./actions";
 import { Composer } from "./composer";
 import { Fields, type Patch } from "./fields";
 
@@ -55,6 +56,16 @@ export const Editor = ({ entry, onSave, onClose }: Props) => {
       setPending(close ? "closing" : change);
       setError("");
       try {
+        if (change === "trash" || change === "restore" || change === "purge") {
+          const result = await manageTrash(
+            [{ id: entry.id, revision: entry.revision }],
+            change,
+          );
+          if (result.error) return setError(result.error);
+          onSave(moveEntry(entry, change));
+          onClose(messages[change]);
+          return;
+        }
         const result = await saveEntry({
           id: entry.id,
           revision: entry.revision,

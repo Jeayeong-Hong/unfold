@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { postsFor } from "@/domains/post/posts";
+import { DevelopmentEntries } from "./development-entries";
 
 const prompt = [
   "$ whoami",
@@ -43,41 +43,15 @@ export const DevelopmentScene = async () => {
             코드를 작성하는 과정에서 발견한 문제, 해결 과정, 그리고 더 나은
             사용자 경험에 대한 기록.
           </p>
-          <div className="mt-10 flex justify-between border-b border-neutral-700 pb-3 font-mono text-xs text-[#aaa]">
-            <span>Latest entries</span>
-            <span>{String(posts.length).padStart(2, "0")} ARTICLES</span>
-          </div>
-          {!posts.length && (
-            <p className="py-8 text-neutral-400">아직 공개한 글이 없습니다.</p>
-          )}
-          <ul>
-            {posts.map((post) => (
-              <li key={post.slug} className="border-b border-neutral-700/80">
-                <Link
-                  href={`/development/${post.slug}`}
-                  className="group flex wrap-anywhere items-center justify-between gap-4 py-6"
-                >
-                  <div>
-                    <p className="font-mono text-[11px] text-[#aaa]">
-                      {post.label}
-                    </p>
-                    <h2 className="my-2 text-[22px] font-semibold tracking-tight group-hover:underline group-hover:underline-offset-4">
-                      {post.title}
-                    </h2>
-                    <p className="text-sm leading-relaxed text-[#a8a8a8]">
-                      {post.summary}
-                    </p>
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    className="p-2 font-mono text-xl text-neutral-400"
-                  >
-                    +
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <DevelopmentEntries
+            posts={posts.map(({ slug, title, label, topic, summary }) => ({
+              slug,
+              title,
+              label,
+              topic,
+              summary,
+            }))}
+          />
         </div>
         <aside className="mt-4 hidden md:block">
           <div className="border border-[#444] bg-[#181818] font-mono text-xs">

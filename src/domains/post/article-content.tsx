@@ -16,6 +16,11 @@ export const ArticleContent = ({
   return (
     <>
       <p className="font-mono text-xs tracking-widest text-muted">
+        {post.category === "development" && post.topic !== post.label && (
+          <span className="mr-3 border-r border-rule pr-3 tracking-normal text-ink">
+            {post.topic}
+          </span>
+        )}
         {post.label || categories[post.category].toUpperCase()}
       </p>
       <h1 className="mt-3 mb-7 font-serif text-5xl leading-tight tracking-tight sm:text-6xl">

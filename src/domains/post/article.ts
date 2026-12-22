@@ -7,7 +7,19 @@ export const categories = {
 } as const;
 export type Category = keyof typeof categories;
 
+export const topics = [
+  "AI",
+  "프론트엔드",
+  "백엔드",
+  "인프라",
+  "트러블슈팅",
+  "프로젝트",
+  "개발 일반",
+] as const;
+export type Topic = (typeof topics)[number];
+
 export const blankArticle = {
+  topic: "개발 일반" as Topic,
   title: "",
   slug: "",
   label: "",
@@ -31,14 +43,20 @@ export type Entry = {
   deleted: boolean;
   revision: number;
 };
+export type TrashChange = "trash" | "purge" | "restore";
 export type Change =
   | "draft"
   | "publish"
-  | "trash"
-  | "purge"
-  | "restore"
+  | TrashChange
   | "unpublish"
   | "discard";
+export const moveEntry = (entry: Entry, change: TrashChange): Entry => ({
+  ...entry,
+  revision: entry.revision + 1,
+  deleted: change !== "restore",
+  ...(change === "purge" && { live: null, draft: null }),
+});
+
 export const currentArticle = (entry: Entry) =>
   entry.draft ?? entry.live ?? blankArticle;
 
@@ -60,6 +78,9 @@ export const validateArticle = (input: Article, publish: boolean) => {
     (article.photo && !Object.hasOwn(editorial, article.photo))
   )
     throw new Error("카테고리와 사진을 확인해 주세요.");
+  if (!topics.includes(article.topic))
+    throw new Error("개발 주제를 확인해 주세요.");
+  if (article.category !== "development") article.topic = blankArticle.topic;
   if (!publish) return article;
   if (!article.title || !article.body)
     throw new Error("제목과 본문을 입력해 주세요.");
