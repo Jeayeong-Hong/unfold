@@ -40,4 +40,8 @@ export const whiskies = [
   },
 ] as const;
 
-export type Whisky = (typeof whiskies)[number];
+export type Whisky = Record<keyof (typeof whiskies)[number], string>;
+export const ageAndStrength = (item: Whisky) =>
+  [item.age && `${item.age} years`, item.abv && `${item.abv}%`]
+    .filter(Boolean)
+    .join(" · ") || "—";

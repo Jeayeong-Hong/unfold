@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { chapters } from "@/config/journal";
 import { DevelopmentScene } from "@/domains/journal/development";
 import { TravelScene } from "@/domains/journal/travel";
-import { WhiskyScene } from "@/domains/journal/whisky-scene";
+import { WhiskyJournal } from "@/domains/journal/whisky";
 
 const scenes = {
   development: DevelopmentScene,
-  whisky: WhiskyScene,
+  whisky: WhiskyJournal,
   travel: TravelScene,
 };
 type Props = { params: Promise<{ category: string }> };

@@ -1,6 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { editorial } from "@/config/journal";
-import { type Whisky, whiskies } from "@/domains/journal/whisky-data";
+import { ageAndStrength, type Whisky } from "@/domains/journal/whisky-data";
 
 const width = 640;
 const height = 724;
@@ -112,7 +112,12 @@ const leftPage = (item: Whisky, index: number) => {
     label(context, key, 82, y);
     y = writeParagraph(context, value, 178, y);
   }
-  label(context, `${item.age} YEARS  ·  ${item.abv}% ABV`, 82, y + 13);
+  label(
+    context,
+    ageAndStrength(item).toUpperCase() + (item.abv ? " ABV" : ""),
+    82,
+    y + 13,
+  );
   label(context, String(index * 2 + 2).padStart(2, "0"), 51, 690);
   label(context, "TASTING JOURNAL", 486, 690);
   return texture(context);
@@ -124,7 +129,7 @@ const rightPage = (photo: HTMLImageElement, item: Whisky, index: number) => {
     "none",
     "brightness(1.12) sepia(.12)",
     "contrast(1.16) grayscale(.35)",
-  ][index];
+  ][index % 3];
   const targetWidth = 512;
   const targetHeight = 612;
   const sourceHeight = (photo.width * targetHeight) / targetWidth;
@@ -168,7 +173,10 @@ const cover = () => {
   return texture(context);
 };
 
-export const makeBookTextures = (photo: HTMLImageElement) => ({
+export const makeBookTextures = (
+  photo: HTMLImageElement,
+  whiskies: Whisky[],
+) => ({
   left: whiskies.map(leftPage),
   right: whiskies.map((item, index) => rightPage(photo, item, index)),
   cover: cover(),

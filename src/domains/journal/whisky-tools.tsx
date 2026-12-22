@@ -1,15 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { JournalDialog } from "@/components/journal-dialog";
-import { whiskies } from "./whisky-data";
+import type { Whisky } from "./whisky-data";
 
 type WhiskyToolsProps = {
+  whiskies: Whisky[];
+  slug: string;
   disabled: boolean;
   onSelect: (page: number) => void;
 };
 
-export const WhiskyTools = ({ disabled, onSelect }: WhiskyToolsProps) => {
+export const WhiskyTools = ({
+  disabled,
+  onSelect,
+  whiskies,
+  slug,
+}: WhiskyToolsProps) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -111,7 +119,13 @@ export const WhiskyTools = ({ disabled, onSelect }: WhiskyToolsProps) => {
         >
           목차
         </button>
-        <p className="shrink-0 font-mono text-[10px] tracking-widest text-[#deded7] sm:text-[11px]">
+        <Link
+          className="shrink-0 py-2 hover:underline"
+          href={`/whisky/${slug}`}
+        >
+          글 읽기
+        </Link>
+        <p className="hidden lg:block shrink-0 font-mono text-[10px] tracking-widest text-[#deded7] sm:text-[11px]">
           THE WHISKY COLLECTION
         </p>
       </div>

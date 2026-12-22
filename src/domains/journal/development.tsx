@@ -19,8 +19,8 @@ const prompt = [
   "$ ▉",
 ].join("\n");
 
-export const DevelopmentScene = () => {
-  const posts = postsFor("development");
+export const DevelopmentScene = async () => {
+  const posts = await postsFor("development");
   return (
     <section
       aria-labelledby="development-title"
@@ -47,12 +47,15 @@ export const DevelopmentScene = () => {
             <span>Latest entries</span>
             <span>{String(posts.length).padStart(2, "0")} ARTICLES</span>
           </div>
+          {!posts.length && (
+            <p className="py-8 text-neutral-400">아직 공개한 글이 없습니다.</p>
+          )}
           <ul>
             {posts.map((post) => (
               <li key={post.slug} className="border-b border-neutral-700/80">
                 <Link
                   href={`/development/${post.slug}`}
-                  className="group flex items-center justify-between gap-4 py-6"
+                  className="group flex wrap-anywhere items-center justify-between gap-4 py-6"
                 >
                   <div>
                     <p className="font-mono text-[11px] text-[#aaa]">

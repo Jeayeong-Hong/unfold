@@ -6,7 +6,7 @@ import { highQuality, motionEnabled } from "@/config/motion";
 import type { Book } from "@/domains/motion/book";
 import { clamp } from "@/domains/motion/timeline";
 import { useSceneTransition } from "@/domains/motion/transition-context";
-import { type Whisky, whiskies } from "./whisky-data";
+import { ageAndStrength, type Whisky } from "./whisky-data";
 import { WhiskyTools } from "./whisky-tools";
 
 type BookMode = "pending" | "book" | "html";
@@ -16,7 +16,7 @@ const TastingNotes = ({ whisky, mode }: { whisky: Whisky; mode: BookMode }) => (
     className={
       mode === "book"
         ? "sr-only"
-        : `${mode === "pending" ? "[@media(scripting:enabled)]:sr-only" : ""} grid min-h-[320px] overflow-hidden border-[6px] border-[#202020] bg-[#f4f3ef] text-ink shadow-xl md:grid-cols-2`
+        : `${mode === "pending" ? "[@media(scripting:enabled)]:sr-only" : ""} grid min-h-[320px] wrap-anywhere overflow-hidden border-[6px] border-[#202020] bg-[#f4f3ef] text-ink shadow-xl md:grid-cols-2`
     }
   >
     <div className="flex flex-col justify-center p-6 sm:p-[10%]">
@@ -39,9 +39,7 @@ const TastingNotes = ({ whisky, mode }: { whisky: Whisky; mode: BookMode }) => (
         <dt className="font-mono text-[11px] uppercase text-muted">Style</dt>
         <dd>{whisky.style}</dd>
         <dt className="font-mono text-[11px] text-muted">AGE · ABV</dt>
-        <dd>
-          {whisky.age} years · {whisky.abv}%
-        </dd>
+        <dd>{ageAndStrength(whisky)}</dd>
       </dl>
     </div>
     {mode !== "book" && (
@@ -62,7 +60,7 @@ type Gesture = {
 
 const edgePreview = 0.065;
 
-export const WhiskyScene = () => {
+export const WhiskyScene = ({ whiskies }: { whiskies: Whisky[] }) => {
   const [page, setPage] = useState(0);
   const [mode, setMode] = useState<BookMode>("pending");
   const [busy, setBusy] = useState(false);
@@ -102,7 +100,7 @@ export const WhiskyScene = () => {
     entrance.current = (async () => {
       try {
         const { createBook } = await import("@/domains/motion/book");
-        book = await createBook(target, bounds, abort.signal);
+        book = await createBook(target, bounds, abort.signal, whiskies);
         if (abort.signal.aborted) return;
         model.current = book;
         setMode("book");
@@ -126,7 +124,7 @@ export const WhiskyScene = () => {
       model.current = null;
       book?.dispose();
     };
-  }, []);
+  }, [whiskies]);
 
   useEffect(
     () =>
@@ -265,6 +263,8 @@ export const WhiskyScene = () => {
       className="relative flex flex-1 flex-col bg-[#343433] px-5 py-5 text-paper sm:px-[4vw]"
     >
       <WhiskyTools
+        whiskies={whiskies}
+        slug={whisky.slug}
         disabled={busy || loading}
         onSelect={(index) => void turn(index)}
       />
@@ -285,7 +285,7 @@ export const WhiskyScene = () => {
         <button
           type="button"
           aria-label="책 페이지 넘기기"
-          disabled={busy || loading}
+          disabled={busy || loading || whiskies.length < 2}
           className={`absolute inset-0 touch-pan-y focus-visible:outline-offset-0 ${mode === "book" ? "m-auto aspect-[1.75] h-[min(94%,54cqw)]" : ""}`}
           onPointerDown={pointerDown}
           onPointerMove={pointerMove}

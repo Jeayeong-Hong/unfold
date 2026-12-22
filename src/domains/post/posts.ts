@@ -1,8 +1,17 @@
-import type { ComponentType } from "react";
+import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { connection } from "next/server";
+import { type ComponentType, cache } from "react";
 import type { editorial } from "@/config/journal";
 import { whiskies } from "@/domains/journal/whisky-data";
-
-export type Category = "development" | "whisky" | "travel";
+import { readSnapshot, storageEnabled } from "@/domains/writer/storage";
+import {
+  type Article,
+  blankArticle,
+  type Category,
+  type Entry,
+} from "./article";
 
 type Post = {
   category: Category;
@@ -15,7 +24,7 @@ type Post = {
   load: () => Promise<{ default: ComponentType }>;
 };
 
-export const posts: Post[] = [
+const originals: Post[] = [
   {
     category: "development",
     slug: "simplifying-complex-ui",
@@ -85,7 +94,73 @@ export const posts: Post[] = [
   ),
 ];
 
-export const postsFor = (category: Category) =>
-  posts.filter((post) => post.category === category);
-export const findPost = (category: string, slug: string) =>
-  posts.find((post) => post.category === category && post.slug === slug);
+const seeds = originals.map(({ load, ...metadata }) => {
+  const tasting = whiskies.find((w) => w.slug === metadata.slug);
+  const live: Article = {
+    ...blankArticle,
+    ...metadata,
+    photo: metadata.photo ?? "",
+    ...(tasting && {
+      distillery: tasting.distillery,
+      style: tasting.style,
+      palate: tasting.palate,
+      finish: tasting.finish,
+      age: String(tasting.age),
+      abv: String(tasting.abv),
+    }),
+  };
+  const entry: Entry = {
+    id: metadata.slug,
+    live,
+    draft: null,
+    revision: 0,
+    deleted: false,
+  };
+  return { entry, load };
+});
+
+// Only store changed articles. A tombstone masks its original MDX even after a deploy.
+export const mergeEntries = (changes: Entry[]) => {
+  const byId = new Map(changes.map((entry) => [entry.id, entry]));
+  const existing = new Set(seeds.map(({ entry }) => entry.id));
+  return [
+    ...changes.filter((entry) => !existing.has(entry.id)),
+    ...seeds.map(({ entry }) => byId.get(entry.id) ?? entry),
+  ].filter((entry) => entry.live || entry.draft);
+};
+
+export const isOriginal = (id: string) =>
+  seeds.some((seed) => seed.entry.id === id);
+
+export const withSource = async (entry: Entry): Promise<Entry> => {
+  if (!entry.live || entry.live.body || !isOriginal(entry.id)) return entry;
+  const file = entry.live.category === "whisky" ? "tasting-notes" : entry.id;
+  const body = await readFile(
+    join(process.cwd(), "content/posts", `${file}.mdx`),
+    "utf8",
+  );
+  return { ...entry, live: { ...entry.live, body: body.trim() } };
+};
+export const writerEntries = async () => {
+  const { entries } = await readSnapshot();
+  return Promise.all(mergeEntries(entries).map(withSource));
+};
+
+export const publishedPosts = cache(async () => {
+  if (storageEnabled) await connection();
+  const { entries } = await readSnapshot();
+  return mergeEntries(entries).flatMap(({ live, deleted, id }) => {
+    if (!live || deleted) return [];
+    const load = live.body
+      ? undefined
+      : seeds.find((seed) => seed.entry.id === id)?.load;
+    return [{ ...live, load }];
+  });
+});
+
+export const postsFor = async (category: Category) =>
+  (await publishedPosts()).filter((post) => post.category === category);
+export const findPost = async (category: string, slug: string) =>
+  (await publishedPosts()).find(
+    (post) => post.category === category && post.slug === slug,
+  );
